@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Transaction } from "@mysten/sui/transactions";
-import { useCurrentAccount, useSignAndExecuteTransaction } from "@mysten/dapp-kit";
+import {
+  useCurrentAccount,
+  useSignAndExecuteTransaction,
+  useSuiClient,
+} from "@mysten/dapp-kit";
 import { PACKAGE_ID, TREASURY_ID } from "../constants";
 
 interface EventCardProps {
@@ -33,19 +37,29 @@ function EventCard({
   const account = useCurrentAccount();
   const [isBuying, setIsBuying] = useState(false);
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
+  const suiClient = useSuiClient();
 
   const MAX_U64 = 18446744073709551615n;
 
   // Safe calculations with validation
-  const availableTickets = Math.max(0, Math.min(maxTickets - ticketsSold, maxTickets));
+  const availableTickets = Math.max(
+    0,
+    Math.min(maxTickets - ticketsSold, maxTickets)
+  );
   const eventDate = new Date(Math.min(date * 1000, Number(MAX_U64)) * 1000); // Prevent invalid dates
   const isPastEvent = eventDate < new Date();
 
   // Validate eventId format (should be hex string)
-  const isValidEventId = eventId && typeof eventId === 'string' && /^0x[0-9a-fA-F]{64}$/.test(eventId);
+  const isValidEventId =
+    eventId &&
+    typeof eventId === "string" &&
+    /^0x[0-9a-fA-F]{64}$/.test(eventId);
 
   // Validate ticket price (should be positive and within u64)
-  const isValidPrice = typeof ticketPrice === 'number' && ticketPrice > 0 && ticketPrice <= Number(MAX_U64);
+  const isValidPrice =
+    typeof ticketPrice === "number" &&
+    ticketPrice > 0 &&
+    ticketPrice <= Number(MAX_U64);
 
   const handleBuyTicket = async () => {
     if (!account) {
@@ -81,6 +95,39 @@ function EventCard({
 
     setIsBuying(true);
     try {
+      // Use the hardcoded Treasury ID
+      const treasuryId = TREASURY_ID;
+
+      // Validate that the event object exists
+      try {
+        const eventObj = await suiClient.getObject({
+          id: eventId,
+          options: { showContent: true },
+        });
+        if (!eventObj.data) {
+          throw new Error("Event object not found");
+        }
+        console.log("Event object found:", eventId);
+      } catch (error) {
+        console.error("Error validating event object:", error);
+        throw new Error("Invalid event object");
+      }
+
+      // Validate that the treasury object exists
+      try {
+        const treasuryObj = await suiClient.getObject({
+          id: treasuryId,
+          options: { showContent: true },
+        });
+        if (!treasuryObj.data) {
+          throw new Error("Treasury object not found during validation");
+        }
+        console.log("Treasury object found:", treasuryId);
+      } catch (error) {
+        console.error("Error validating treasury object:", error);
+        throw new Error("Invalid treasury object");
+      }
+
       // Safe payment amount calculation
       const paymentAmount = BigInt(Math.floor(ticketPrice));
 
@@ -94,16 +141,14 @@ function EventCard({
       // Split payment for ticket purchase
       const [payment] = tx.splitCoins(tx.gas, [paymentAmount]);
 
-      // Call buy_event_ticket function using shared Random object at 0x8
+      // Call buy_event_ticket function
       tx.moveCall({
         package: PACKAGE_ID,
         module: "contract",
         function: "buy_event_ticket",
         arguments: [
-          tx.object(eventId), // event (validated object ID)
-          tx.object(TREASURY_ID), // treasury
+         tx.object(eventId), // event (validated object ID)
           payment, // payment (validated u64)
-          tx.object("0x8"), // shared Random object
         ],
       });
 
@@ -125,18 +170,24 @@ function EventCard({
       );
     } catch (error) {
       console.error("Error purchasing ticket:", error);
-      alert(`Failed to purchase ticket: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      alert(
+        `Failed to purchase ticket: ${
+          error instanceof Error ? error.message : "Unknown error"
+        }`
+      );
     } finally {
       setIsBuying(false);
     }
   };
 
   return (
-    <div className={`bg-gradient-to-br rounded-xl p-6 border transition-all ${
-      isActive
-        ? "from-green-900/30 to-blue-900/30 border-green-500/30"
-        : "from-gray-900/30 to-gray-800/30 border-gray-500/30"
-    }`}>
+    <div
+      className={`bg-gradient-to-br rounded-xl p-6 border transition-all ${
+        isActive
+          ? "from-green-900/30 to-blue-900/30 border-green-500/30"
+          : "from-gray-900/30 to-gray-800/30 border-gray-500/30"
+      }`}
+    >
       <div className="flex justify-between items-start mb-4">
         <div>
           <h3 className="text-xl font-bold text-white mb-1">{name}</h3>
@@ -155,15 +206,24 @@ function EventCard({
         </div>
 
         <div className="flex items-center space-x-2 text-sm text-gray-300">
-          <span>{eventDate.toLocaleDateString()} at {eventDate.toLocaleTimeString()}</span>
+          <span>
+            {eventDate.toLocaleDateString()} at {eventDate.toLocaleTimeString()}
+          </span>
         </div>
 
         <div className="flex items-center space-x-2 text-sm text-gray-300">
-          <span>{ticketsSold}/{maxTickets} tickets sold</span>
+          <span>
+            {ticketsSold}/{maxTickets} tickets sold
+          </span>
         </div>
 
         <div className="flex items-center space-x-2 text-sm text-yellow-400">
-          <span>{isValidPrice ? (ticketPrice / 1_000_000_000).toFixed(2) : "Invalid Price"} SUI</span>
+          <span>
+            {isValidPrice
+              ? (ticketPrice / 1_000_000_000).toFixed(2)
+              : "Invalid Price"}{" "}
+            SUI
+          </span>
         </div>
       </div>
 
@@ -171,7 +231,12 @@ function EventCard({
         Organizer: {organizer.slice(0, 6)}...{organizer.slice(-4)}
       </div>
 
-      {account && isActive && !isPastEvent && availableTickets > 0 && isValidEventId && isValidPrice ? (
+      {account &&
+      isActive &&
+      !isPastEvent &&
+      availableTickets > 0 &&
+      isValidEventId &&
+      isValidPrice ? (
         <button
           onClick={handleBuyTicket}
           disabled={isBuying}
@@ -183,7 +248,9 @@ function EventCard({
               <span>Buying...</span>
             </>
           ) : (
-            <span>Buy Ticket ({(ticketPrice / 1_000_000_000).toFixed(2)} SUI)</span>
+            <span>
+              Buy Ticket ({(ticketPrice / 1_000_000_000).toFixed(2)} SUI)
+            </span>
           )}
         </button>
       ) : (

@@ -1,11 +1,11 @@
 // Contract addresses and configuration
-export const PACKAGE_ID = "0x8ea9eff3e366a3dc7fcccbf4b9b0c93304b3485f6c0ca38aac40815a120778c8";
-export const TREASURY_ID = "0xdc65a6e1b839be810d23f2c0318a983aa8c7ffd3284fad998eab6a2f186200a7";
+export const PACKAGE_ID = "0x050fbc9e234c648b565d516757d25d90b58c5cce6ef61144850bea67bbea9655";
+export const TREASURY_ID = "0xd3d2a7d1e4cbb2a2d6421acc847c9bf5a3db09157cf662631a5b986f0be15a4d";
 // Marketplace type for dynamic querying
 export const MARKETPLACE_TYPE = `${PACKAGE_ID}::contract::Marketplace`;
 
 // Marketplace object ID from contract deployment
-export const MARKETPLACE_ID = "0x702710e3d810defbc398325697605ac137a18ec7c865c4099fd403ece7786345";
+export const MARKETPLACE_ID = "0x950f2617e0e9df51c213c341ddee6348e6a999ab6482b9198b9d472aa82ca110";
 
 // Treasury type for querying
 export const TREASURY_TYPE = `${PACKAGE_ID}::contract::Treasury`;
@@ -35,15 +35,103 @@ export const findMarketplaceId = async (suiClient: any) => {
   }
 };
 
-// Event Registry object ID (shared object - to be determined)
-export const EVENT_REGISTRY_ID = "0x8ea9eff3e366a3dc7fcccbf4b9b0c93304b3485f6c0ca38aac40815a120778c8"; // Placeholder - will be updated with correct ID
+// Function to find the correct Treasury object
+export const findTreasuryId = async (suiClient: any) => {
+  try {
+    // Try method 1: Query with null owner (64 zeros) for shared objects
+    const objects = await suiClient.getOwnedObjects({
+      owner: "0x0000000000000000000000000000000000000000000000000000000000000000",
+      filter: {
+        StructType: `${PACKAGE_ID}::contract::Treasury`,
+      },
+      options: { showContent: true },
+    });
+
+    if (objects.data && objects.data.length > 0) {
+      console.log("Found Treasury via getOwnedObjects:", objects.data[0].objectId);
+      return objects.data[0].objectId;
+    }
+
+    // Try method 2: Use the hardcoded Treasury ID as fallback
+    try {
+      const treasuryObj = await suiClient.getObject({
+        id: TREASURY_ID,
+        options: { showContent: true },
+      });
+
+      if (treasuryObj.data) {
+        console.log("Found Treasury via hardcoded ID:", TREASURY_ID);
+        return TREASURY_ID;
+      }
+    } catch (error) {
+      console.log("Hardcoded Treasury ID not found, continuing search...");
+    }
+
+    console.log("Treasury not found");
+    return null;
+  } catch (error) {
+    console.error("Error finding Treasury:", error);
+    return null;
+  }
+};
+
+// Function to find the correct Random object
+export const findRandomId = async (suiClient: any) => {
+  try {
+    // Try common Random object IDs
+    const possibleIds = ["0x8", "0x9", "0x6", "0x7"];
+
+    for (const id of possibleIds) {
+      try {
+        const randomObj = await suiClient.getObject({
+          id,
+          options: { showContent: true },
+        });
+
+        if (randomObj.data) {
+          console.log("Found Random object at:", id);
+          return id;
+        }
+      } catch (error) {
+        // Continue to next ID
+      }
+    }
+
+    // Try querying for Random objects
+    try {
+      const objects = await suiClient.getOwnedObjects({
+        owner: "0x0000000000000000000000000000000000000000000000000000000000000000",
+        filter: {
+          StructType: `0x2::random::Random`,
+        },
+        options: { showContent: true },
+      });
+
+      if (objects.data && objects.data.length > 0) {
+        console.log("Found Random via query:", objects.data[0].objectId);
+        return objects.data[0].objectId;
+      }
+    } catch (error) {
+      console.log("Could not query for Random objects");
+    }
+
+    console.log("Random object not found, using 0x8 as fallback");
+    return "0x8"; // fallback
+  } catch (error) {
+    console.error("Error finding Random:", error);
+    return "0x8"; // fallback
+  }
+};
+
+// Event Registry object ID (shared object)
+export const EVENT_REGISTRY_ID = "0x74cdb2c18c89014ef2692b672556a0c8ec26ceb2464ce95e2787b3e80562d102";
 
 // Function to find the actual Event Registry ID
 export async function findActualEventRegistryId(suiClient: any) {
   try {
     // Method 1: Try getOwnedObjects with empty owner (same as marketplace)
     const objects = await suiClient.getOwnedObjects({
-      owner: "",
+      owner: "0x0000000000000000000000000000000000000000000000000000000000000000",
       filter: {
         StructType: `${PACKAGE_ID}::contract::EventRegistry`,
       },
@@ -55,33 +143,11 @@ export async function findActualEventRegistryId(suiClient: any) {
       return objects.data[0].objectId;
     }
 
-    // Method 2: Try queryObjects with StructType filter
-    const queryObjects = await suiClient.queryObjects({
-      filter: {
-        StructType: `${PACKAGE_ID}::contract::EventRegistry`,
-      },
-      options: { showContent: true },
-      limit: 10,
-    });
 
-    if (queryObjects.data && queryObjects.data.length > 0) {
-      console.log("Found EventRegistry via queryObjects:", queryObjects.data[0].data?.objectId);
-      return queryObjects.data[0].data?.objectId;
-    }
 
     // Method 3: Try to get objects owned by the deployer (in case it's not shared correctly)
-    const deployerObjects = await suiClient.getOwnedObjects({
-      owner: "0x8ea9eff3e366a3dc7fcccbf4b9b0c93304b3485f6c0ca38aac40815a120778c8", // deployer address from package
-      filter: {
-        StructType: `${PACKAGE_ID}::contract::EventRegistry`,
-      },
-      options: { showContent: true },
-    });
-
-    if (deployerObjects.data && deployerObjects.data.length > 0) {
-      console.log("Found EventRegistry owned by deployer:", deployerObjects.data[0].objectId);
-      return deployerObjects.data[0].objectId;
-    }
+    
+    
 
     console.log("EventRegistry not found, using fallback");
     return EVENT_REGISTRY_ID; // fallback
@@ -114,7 +180,7 @@ export async function fetchEventsFromRegistry(suiClient: any) {
     const events = [];
     for (const eventId of eventIds) {
       try {
-        const eventObj = await suiClient.getObject({
+        const eventObj = await suiClient.multiGetObjects({
           id: eventId,
           options: { showContent: true },
         });

@@ -22,7 +22,12 @@ export default function Marketplace() {
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
   const [tickets, setTickets] = useState<ListedTicket[]>([]);
   const [isBuying, setIsBuying] = useState<string | null>(null);
-
+  const [filters, setFilters] = useState({
+    eventName: '',
+    minPrice: '',
+    maxPrice: '',
+    seller: '',
+  });
   // Get Marketplace object to get table ID
   const { data: marketplace } = useSuiClientQuery(
     "getObject",
@@ -80,6 +85,19 @@ export default function Marketplace() {
 
     fetchTickets();
   }, [dynamicFields, tableId, suiClient]);
+ const filteredTickets = tickets.filter((ticket) => {
+    // Event name filter
+    if (filters.eventName && !ticket.eventName.toLowerCase().includes(filters.eventName.toLowerCase())) return false;
+
+    // Price filters
+    if (filters.minPrice && ticket.price < parseFloat(filters.minPrice)) return false;
+    if (filters.maxPrice && ticket.price > parseFloat(filters.maxPrice)) return false;
+
+    // Seller filter
+    if (filters.seller && !ticket.seller.toLowerCase().includes(filters.seller.toLowerCase())) return false;
+
+    return true;
+  });
 
   // Handle buy ticket
   const handleBuyTicket = async (ticket: ListedTicket) => {
@@ -132,13 +150,90 @@ export default function Marketplace() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-3xl font-bold text-green-300 text-center">
-        Marketplace
-      </h2>
+    <h2 className="text-5xl font-bold text-white clip-text text-transparent mb-7 mt-4">
+          Marketpalce
+        </h2>
+{/* Filters */}
+      <div className="bg-gradient-to-br from-gray-900/50 to-gray-800/50 rounded-2xl p-6 border border-gray-700/50 shadow-lg">
+        <h4 className="text-xl font-bold text-white mb-4">Filters</h4>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">Event Name</label>
+            <input
+              type="text"
+              value={filters.eventName}
+              onChange={(e) => setFilters(prev => ({ ...prev, eventName: e.target.value }))}
+              placeholder="Search event..."
+              className="w-full px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-green-500"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">Min Price (SUI)</label>
+            <input
+              type="number"
+              value={filters.minPrice}
+              onChange={(e) => setFilters(prev => ({ ...prev, minPrice: e.target.value }))}
+              placeholder="0"
+              min="0"
+              step="0.01"
+              className="w-full px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-green-500"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">Max Price (SUI)</label>
+            <input
+              type="number"
+              value={filters.maxPrice}
+              onChange={(e) => setFilters(prev => ({ ...prev, maxPrice: e.target.value }))}
+              placeholder="∞"
+              min="0"
+              step="0.01"
+              className="w-full px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-green-500"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">Seller Address</label>
+            <input
+              type="text"
+              value={filters.seller}
+              onChange={(e) => setFilters(prev => ({ ...prev, seller: e.target.value }))}
+              placeholder="Search seller..."
+              className="w-full px-3 py-2 bg-gray-800 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-green-500"
+            />
+          </div>
+        </div>
+        <div className="flex justify-between items-center mt-4">
+          <span className="text-gray-400">
+            Showing {filteredTickets.length} of {tickets.length} tickets
+          </span>
+          <button
+            onClick={() => setFilters({ eventName: '', minPrice: '', maxPrice: '', seller: '' })}
+            className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
+          >
+            Clear Filters
+          </button>
+        </div>
+      </div>
 
       {tickets.length === 0 ? (
-        <div className="text-center py-16 text-gray-400">
-          No tickets listed for sale.
+        <div className="text-center py-20 space-y-6">
+          <div className="text-8xl opacity-50 animate-pulse">🛒</div>
+          <p className="text-2xl text-gray-400">
+            No tickets listed for sale.
+          </p>
+        </div>
+      ) : filteredTickets.length === 0 ? (
+        <div className="text-center py-20 space-y-6">
+          <div className="text-8xl opacity-50 animate-pulse">🔍</div>
+          <p className="text-2xl text-gray-400">
+            No tickets match your filters.
+          </p>
+          <button
+            onClick={() => setFilters({ eventName: '', minPrice: '', maxPrice: '', seller: '' })}
+            className="px-8 py-4 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl"
+          >
+            Clear Filters
+          </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

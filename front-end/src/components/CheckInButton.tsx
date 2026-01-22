@@ -14,15 +14,14 @@ function CheckInButton({ ticketId, eventId, organizerAddress, onCheckIn }: Check
   const account = useCurrentAccount();
   const [isCheckingIn, setIsCheckingIn] = useState(false);
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
-
-  const isAuthorized = account?.address === organizerAddress;
-
-  const handleCheckIn = async () => {
-    if (!isAuthorized) {
-      alert("Only event organizer can check in tickets");
+ if (!account) {
+      alert("Connect wallet first!");
       return;
     }
 
+
+  const handleCheckIn = async () => {
+    
     setIsCheckingIn(true);
     try {
       const tx = new Transaction();
@@ -64,9 +63,6 @@ function CheckInButton({ ticketId, eventId, organizerAddress, onCheckIn }: Check
     }
   };
 
-  if (!isAuthorized) {
-    return null; // Don't show button if not authorized
-  }
 
   return (
     <button

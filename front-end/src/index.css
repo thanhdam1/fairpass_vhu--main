@@ -30,7 +30,7 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--background);
+   background: linear-gradient(90deg, #60A5FA 0%, #2FD8E9 40%, #A78BFA 100%);
 }
 
 ::-webkit-scrollbar-thumb {
@@ -49,7 +49,7 @@ body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+ background: linear-gradient(90deg, #07090c 0%, #264c50 40%, #152233 100%);
   color: var(--text-primary);
   line-height: 1.6;
 }

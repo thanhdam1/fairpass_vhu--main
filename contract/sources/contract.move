@@ -27,6 +27,7 @@ const EEventNotActive: u64 = 3;
 const EMaxTicketsReached: u64 = 4;
 const EInvalidTicketPrice: u64 = 5;
 const EUnauthorized: u64 = 6;
+const EInvalidTicket: u64 = 7;
 
 // ==================== Structs ====================
 
@@ -274,10 +275,24 @@ entry fun buy_ticket(
     marketplace: &mut Marketplace,
     ctx: &mut TxContext
 ) {
+    // Check if ticket exists
+    if (!table::contains(&marketplace.listings, ticket_id)) {
+        transfer::public_transfer(payment, ctx.sender());
+        abort EInvalidTicket
+    };
+
+    // Check payment value
+    let price = *table::borrow(&marketplace.prices, ticket_id);
+    let payment_value = coin::value(&payment);
+    if (payment_value < price) {
+        transfer::public_transfer(payment, ctx.sender());
+        abort EInsufficientPayment
+    };
+
+    // Now proceed with purchase
     let mut ticket = table::remove(&mut marketplace.listings, ticket_id);
     let seller = table::remove(&mut marketplace.sellers, ticket_id);
-    let price = ticket.price;
-    assert!(coin::value(&payment) >= price, EInsufficientPayment);
+    table::remove(&mut marketplace.prices, ticket_id);
 
     // Remove from ticket_ids vector
     let mut i = 0;
@@ -356,6 +371,10 @@ entry fun create_event(
     });
 
     transfer::share_object(event);
+    transfer::share_object(EventRegistry {
+        id: object::new(ctx),
+        event_ids: vector::empty(),
+    });
 }
 
 /// Tạo sự kiện mới với registry (new version)
