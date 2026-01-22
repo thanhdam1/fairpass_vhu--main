@@ -422,9 +422,7 @@ entry fun create_event_with_registry(
 /// Mua vé cho sự kiện
 entry fun buy_event_ticket(
     event: &mut Event,
-    treasury: &mut Treasury,
     payment: Coin<SUI>,
-    r: &Random,
     ctx: &mut TxContext
 ) {
     assert!(event.is_active, EEventNotActive);
@@ -433,19 +431,18 @@ entry fun buy_event_ticket(
     let paid = coin::value(&payment);
     assert!(paid >= event.ticket_price, EInsufficientPayment);
 
-    // Thêm tiền vào treasury
-    let paid_balance = coin::into_balance(payment);
-    balance::join(&mut treasury.balance, paid_balance);
+    // Transfer payment to event organizer
+    transfer::public_transfer(payment, event.organizer);
 
     // Tăng số vé đã bán
     event.tickets_sold = event.tickets_sold + 1;
 
-    // Tạo QR code ngẫu nhiên
-    let mut generator = random::new_generator(r, ctx);
-    let random_value = random::generate_u64(&mut generator);
+    // Tạo QR code đơn giản
+    let ticket_number = event.tickets_sold;
     let mut qr_code = string::utf8(b"QR-");
-    let code_str = u64_to_string(random_value % 1000000);
+    let code_str = u64_to_string(ticket_number);
     string::append(&mut qr_code, code_str);
+
     // Tạo ticket NFT
     let ticket_id = object::new(ctx);
     let ticket_id_copy = object::uid_to_inner(&ticket_id);
@@ -466,7 +463,7 @@ entry fun buy_event_ticket(
         transaction_type: string::utf8(b"purchase"),
         ticket_id: ticket_id_copy,
         event_id: object::uid_to_inner(&event.id),
-        from_address: @0x0, // from event organizer
+        from_address: event.organizer, // from event organizer
         to_address: ctx.sender(),
         amount: paid,
         timestamp: 0, // will be set by frontend
@@ -489,7 +486,7 @@ entry fun buy_event_ticket(
 
 /// Check-in ticket (staff function)
 entry fun check_in_ticket(
-    ticket: &mut Ticketbox,
+    ticket: &Ticketbox,
     event: &Event,
     staff_address: address,
     clock: &Clock,
